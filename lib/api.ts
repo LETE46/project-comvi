@@ -1,14 +1,9 @@
-import * as mock from "@/lib/mockApi";
 import { getUserId, waitForAuth } from "@/lib/auth";
 import type { Bill, BillQuery, BillUpdate, Category } from "@/lib/types";
 
-// ตั้ง NEXT_PUBLIC_API_URL แล้วจะเรียก backend จริง ไม่ตั้งจะใช้ข้อมูลปลอมใน mockApi.ts
-// ใส่เฉพาะโดเมน เช่น NEXT_PUBLIC_API_URL=https://api-ie.chronotechx.com (ไม่ต้องมี / ท้าย)
+// ที่อยู่ backend ตั้งใน .env.local (และบน Vercel) ใส่เฉพาะโดเมน
+// เช่น NEXT_PUBLIC_API_URL=https://api-ie.chronotechx.com (ไม่ต้องมี / ท้าย)
 const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-
-// backend จริงตอนนี้ยังมีแค่ "ดึงรายการของผู้ใช้" ยังไม่มี endpoint แก้/ลบ
-// หน้าบิลใช้ค่านี้เพื่อซ่อนปุ่มแก้ไข (ถ้าเพื่อนเพิ่ม endpoint แล้ว ค่อยเปลี่ยนเป็น true)
-export const canEdit = !BASE;
 
 // หมวดหมู่ของฝั่งเว็บ (backend ไม่มี endpoint หมวดหมู่ ใช้ชุดนี้แทน)
 const CATEGORIES: Category[] = [
@@ -21,18 +16,28 @@ const CATEGORIES: Category[] = [
   { id: "income", name: "รายรับ", color: "#10b981" },
 ];
 
-// ชื่อหมวดภาษาไทยจาก backend -> id ของเรา (ไม่รู้จักให้เป็น other)
-const CATEGORY_BY_NAME: Record<string, string> = {
+// ชื่อหมวดของ backend (ภาษาไทย ตัดช่องว่างออกก่อนเทียบ) <-> id ของเรา
+const ID_BY_NAME: Record<string, string> = {
   ค่าอาหาร: "food",
   ค่าเดินทาง: "transport",
   ซื้อสินค้า: "shopping",
   ค่าที่พัก: "household",
   ค่าสาธารณูปโภค: "bills",
+  อื่นๆ: "other",
   รายรับ: "income",
+};
+// ชื่อที่ต้องส่งกลับไปให้ backend ตอนแก้หมวด (เขียนตรงกับที่ OA ใช้)
+const NAME_BY_ID: Record<string, string> = {
+  food: "ค่าอาหาร",
+  transport: "ค่าเดินทาง",
+  shopping: "ซื้อสินค้า",
+  household: "ค่าที่พัก",
+  bills: "ค่าสาธารณูปโภค",
+  other: "อื่น ๆ",
 };
 
 type RawTransaction = {
-  id?: string | number;
+  id?: string | number | null;
   receiver_name?: string | null;
   description?: string | null;
   category?: string | null;
@@ -41,6 +46,9 @@ type RawTransaction = {
   transaction_date?: string | null;
   transaction_time?: string | null;
 };
+
+// ข้อความที่ผู้ใช้พิมพ์ "-" เพื่อข้าม ถือว่าว่าง
+const clean = (s?: string | null) => (s && s.trim() !== "-" ? s.trim() : "");
 
 // แปลงรายการดิบจาก backend เป็น Bill (ข้ามรายการที่วันที่/ยอดใช้ไม่ได้)
 function toBills(rows: RawTransaction[]): Bill[] {
@@ -56,26 +64,27 @@ function toBills(rows: RawTransaction[]): Bill[] {
     const billDate = `${date}T${time.length === 5 ? `${time}:00` : time}+07:00`;
     if (Number.isNaN(Date.parse(billDate))) continue;
 
-    // backend ยังไม่ส่ง id มา จึงสร้างจาก วันเวลา+ยอด (+เลขลำดับถ้าซ้ำ)
+    const type = raw.type === "income" ? "income" : "expense";
+    const editable = raw.id != null;
+
+    // ไม่มี id จาก backend: สร้างจาก วันเวลา+ยอด ไว้ใช้ดูรายละเอียดเท่านั้น (แก้/ลบไม่ได้)
     const base = `${date.replaceAll("-", "")}${time.replaceAll(":", "")}-${amount}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
 
-    const type = raw.type === "income" ? "income" : "expense";
-    const category = (raw.category ?? "").trim();
+    const category = (raw.category ?? "").replace(/\s/g, "");
 
     bills.push({
-      id: raw.id != null ? String(raw.id) : `${base}-${n}`,
+      id: editable ? String(raw.id) : `${base}-${n}`,
       type,
-      title: raw.description || raw.receiver_name || "ไม่ระบุ",
+      title:
+        clean(raw.description) ||
+        clean(raw.receiver_name) ||
+        (type === "income" ? "รายรับ" : "ไม่ระบุ"),
       amount,
-      categoryId: type === "income" ? "income" : CATEGORY_BY_NAME[category] ?? "other",
+      categoryId: type === "income" ? "income" : ID_BY_NAME[category] ?? "other",
       billDate,
-      createdAt: billDate,
-      updatedAt: billDate,
-      note: "",
-      slipUrl: "",
-      refNo: "",
+      editable,
     });
   }
 
@@ -83,24 +92,39 @@ function toBills(rows: RawTransaction[]): Bill[] {
   return bills.sort((a, b) => Date.parse(b.billDate) - Date.parse(a.billDate));
 }
 
-async function fetchAllBills(): Promise<Bill[]> {
+// ยิง request ไป backend: {user} ใน route จะถูกแทนด้วย userId ของคนที่เปิดเว็บอยู่
+async function send(method: "POST" | "PATCH" | "DELETE", route: string, body?: unknown) {
+  if (!BASE) throw new Error("ยังไม่ได้ตั้ง NEXT_PUBLIC_API_URL ใน .env.local");
   await waitForAuth();
   const userId = getUserId();
   if (!userId) throw new Error("ไม่พบรหัสผู้ใช้ กรุณาเปิดผ่านแอป LINE");
 
+  // ไม่มี body = ไม่ส่ง header พิเศษ จะได้ไม่เกิด CORS preflight โดยไม่จำเป็น
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
   let res: Response;
   try {
-    // endpoint นี้เป็น POST ที่ไม่มี body (ไม่ส่ง header พิเศษ จะได้ไม่เกิด CORS preflight)
-    res = await fetch(`${BASE}/user/${encodeURIComponent(userId)}`, {
-      method: "POST",
-      headers: { Accept: "application/json" },
+    res = await fetch(`${BASE}${route.replace("{user}", encodeURIComponent(userId))}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง");
   }
-  if (!res.ok) throw new Error(`โหลดข้อมูลไม่สำเร็จ (${res.status})`);
 
-  const body = await res.json();
+  if (!res.ok) {
+    // FastAPI ส่งข้อความผิดพลาดมาใน detail
+    const data = await res.json().catch(() => null);
+    const text = typeof data?.detail === "string" ? data.detail : null;
+    throw new Error(text ?? `เกิดข้อผิดพลาด (${res.status})`);
+  }
+  return res.json().catch(() => null);
+}
+
+async function fetchAllBills(): Promise<Bill[]> {
+  const body = await send("POST", "/user/{user}");
   const rows: RawTransaction[] = Array.isArray(body)
     ? body
     : Array.isArray(body?.data)
@@ -109,7 +133,7 @@ async function fetchAllBills(): Promise<Bill[]> {
   return toBills(rows);
 }
 
-async function realGetBills(query: BillQuery = {}): Promise<Bill[]> {
+export async function getBills(query: BillQuery = {}): Promise<Bill[]> {
   const all = await fetchAllBills();
   const from = query.from ? Date.parse(query.from) : -Infinity;
   const to = query.to ? Date.parse(query.to) : Infinity;
@@ -119,30 +143,34 @@ async function realGetBills(query: BillQuery = {}): Promise<Bill[]> {
   });
 }
 
-async function realGetBill(id: string): Promise<Bill> {
+export async function getBill(id: string): Promise<Bill> {
   const bill = (await fetchAllBills()).find((b) => b.id === id);
   if (!bill) throw new Error("ไม่พบบิลนี้");
   return bill;
 }
 
-async function realUpdateBill(): Promise<Bill> {
-  throw new Error("ยังแก้ไขบิลไม่ได้ (backend ยังไม่รองรับ)");
+// แก้รายการ: PATCH /update_transaction/{user}/{id} ส่งเฉพาะช่องที่เปลี่ยน
+// (backend ไม่รับ title/note จึงเก็บ "ชื่อบิล" ไว้ในช่อง description และห้ามส่งค่า null)
+export async function updateBill(id: string, patch: BillUpdate): Promise<void> {
+  const body: Record<string, string | number> = {};
+  if (patch.title !== undefined) body.description = patch.title;
+  if (patch.amount !== undefined) body.amount = patch.amount;
+  if (patch.categoryId !== undefined && NAME_BY_ID[patch.categoryId]) {
+    body.category = NAME_BY_ID[patch.categoryId];
+  }
+  if (patch.billDate !== undefined) {
+    // "2026-11-28T18:30:00+07:00" -> วันที่ "2026-11-28" เวลา "18:30:00" (เวลาไทย)
+    body.transaction_date = patch.billDate.slice(0, 10);
+    body.transaction_time = patch.billDate.slice(11, 19);
+  }
+  await send("PATCH", `/update_transaction/{user}/${encodeURIComponent(id)}`, body);
 }
 
-async function realDeleteBill(): Promise<void> {
-  throw new Error("ยังลบบิลไม่ได้ (backend ยังไม่รองรับ)");
+// ลบรายการ: DELETE /delete_transaction/{user}/{id}
+export async function deleteBill(id: string): Promise<void> {
+  await send("DELETE", `/delete_transaction/{user}/${encodeURIComponent(id)}`);
 }
 
-async function realGetCategories(): Promise<Category[]> {
+export async function getCategories(): Promise<Category[]> {
   return CATEGORIES;
 }
-
-export const getBills: (query?: BillQuery) => Promise<Bill[]> = BASE ? realGetBills : mock.getBills;
-export const getBill: (id: string) => Promise<Bill> = BASE ? realGetBill : mock.getBill;
-export const updateBill: (id: string, patch: BillUpdate) => Promise<Bill> = BASE
-  ? realUpdateBill
-  : mock.updateBill;
-export const deleteBill: (id: string) => Promise<void> = BASE ? realDeleteBill : mock.deleteBill;
-export const getCategories: () => Promise<Category[]> = BASE
-  ? realGetCategories
-  : mock.getCategories;

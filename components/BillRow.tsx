@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Receipt } from "lucide-react";
 import { formatBaht, formatBillDate } from "@/lib/format";
 import type { Bill, Category } from "@/lib/types";
 
@@ -18,22 +17,6 @@ export default function BillRow({
         href={`/bills/${bill.id}`}
         className="flex items-center gap-3 p-3 active:bg-gray-100/10"
       >
-        {/* รูปสลีปย่อ ถ้ายังไม่มีรูปให้ขึ้นไอคอนแทน */}
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 text-gray-400">
-          {bill.slipUrl ? (
-            // ใช้ <img> ธรรมดาไว้ก่อน เพราะยังไม่รู้โดเมนรูปจริงจาก backend
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={bill.slipUrl}
-              alt=""
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <Receipt size={22} />
-          )}
-        </div>
-
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{bill.title}</p>
           <p className="flex items-center gap-1.5 text-xs text-gray-500">
@@ -45,12 +28,10 @@ export default function BillRow({
           </p>
         </div>
 
-        <div className="shrink-0 text-right">
-          <p className={isIncome ? "text-emerald-700" : "text-red-700"}>
-            {isIncome ? "+" : "-"}
-            {formatBaht(bill.amount)}
-          </p>
-        </div>
+        <p className={`shrink-0 ${isIncome ? "text-emerald-700" : "text-red-700"}`}>
+          {isIncome ? "+" : "-"}
+          {formatBaht(bill.amount)}
+        </p>
       </Link>
     </li>
   );

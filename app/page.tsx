@@ -37,9 +37,18 @@ export default function StatsPage() {
   if (error) return <p className="p-4 text-red-500">Error: {error}</p>;
   if (!anchor) return <p className="p-4">กำลังโหลด...</p>;
 
-  const summary = bills.data ? summarizeBills(bills.data) : null;
+  // เฉพาะมุมมองรายเดือนที่แสดงรายรับ (เหลือเก็บ = รับ - จ่าย)
+  // มุมมองวัน/ปี/ทั้งหมด แสดงแค่รายจ่าย (ใช้เงินไปเท่าไหร่)
+  const showIncome = period === "month";
+  const visible = bills.data
+    ? showIncome
+      ? bills.data
+      : bills.data.filter((b) => b.type === "expense")
+    : null;
 
-  const bars = bills.data && period !== "day" ? expenseBars(bills.data, period, anchor) : [];
+  const summary = visible ? summarizeBills(visible) : null;
+
+  const bars = visible && period !== "day" ? expenseBars(visible, period, anchor) : [];
 
   function move(delta: number) {
     setAnchorOverride(shiftAnchor(period, anchor!, delta));
@@ -90,7 +99,17 @@ export default function StatsPage() {
       )}
 
       {/* ตัวเลขรวมแบบง่าย (ก้าว 6.3 จะทำเป็นการ์ดสวย) */}
-      {bills.isLoading || categories.isLoading || !summary ? (
+      {bills.isError ? (
+        <div className="space-y-3 py-8 text-center">
+          <p className="text-red-500">{bills.error.message}</p>
+          <button
+            onClick={() => bills.refetch()}
+            className="rounded-xl border px-4 py-2 text-sm"
+          >
+            ลองใหม่
+          </button>
+        </div>
+      ) : bills.isLoading || categories.isLoading || !summary ? (
         <p className="text-gray-500">กำลังโหลดข้อมูล...</p>
       ) : summary.count === 0 ? (
         <p className="py-8 text-center text-gray-500">
@@ -98,33 +117,45 @@ export default function StatsPage() {
         </p>
       ) : (
         <>
-          {/* เหลือเก็บ */}
-          <div className="rounded-xl bg-gray-100 p-4">
-            <p className="text-sm text-gray-600">เหลือเก็บ</p>
-            <p
-              className={`text-3xl font-bold ${
-                summary.balance < 0 ? "text-red-700" : "text-emerald-700"
-              }`}
-            >
-              {formatBaht(summary.balance)}
-            </p>
-          </div>
+          {showIncome ? (
+            <>
+              {/* เหลือเก็บ */}
+              <div className="rounded-xl bg-gray-100 p-4">
+                <p className="text-sm text-gray-600">เหลือเก็บ</p>
+                <p
+                  className={`text-3xl font-bold ${
+                    summary.balance < 0 ? "text-red-700" : "text-emerald-700"
+                  }`}
+                >
+                  {formatBaht(summary.balance)}
+                </p>
+              </div>
 
-          {/* รายจ่าย / รายรับ */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border-2 border-red-200 bg-red-50 p-3">
-              <p className="text-sm text-gray-600">รายจ่าย</p>
-              <p className="text-lg font-bold text-red-700">
+              {/* รายจ่าย / รายรับ */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border-2 border-red-200 bg-red-50 p-3">
+                  <p className="text-sm text-gray-600">รายจ่าย</p>
+                  <p className="text-lg font-bold text-red-700">
+                    {formatBaht(summary.expense)}
+                  </p>
+                </div>
+                <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50 p-3">
+                  <p className="text-sm text-gray-600">รายรับ</p>
+                  <p className="text-lg font-bold text-emerald-700">
+                    {formatBaht(summary.income)}
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* วัน / ปี / ทั้งหมด: บอกแค่ว่าใช้เงินไปเท่าไหร่ */
+            <div className="rounded-xl bg-gray-100 p-4">
+              <p className="text-sm text-gray-600">ใช้ไปทั้งหมด</p>
+              <p className="text-3xl font-bold text-red-700">
                 {formatBaht(summary.expense)}
               </p>
             </div>
-            <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50 p-3">
-              <p className="text-sm text-gray-600">รายรับ</p>
-              <p className="text-lg font-bold text-emerald-700">
-                {formatBaht(summary.income)}
-              </p>
-            </div>
-          </div>
+          )}
 
           {/* โดนัทตามหมวด */}
           <section className="space-y-2 rounded-xl border p-4">

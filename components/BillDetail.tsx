@@ -2,13 +2,13 @@
 
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Receipt, X } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useBill, useCategories, useDeleteBill, useUpdateBill } from "@/lib/hooks";
-import { formatBillDate, fromInputDateTime, toInputDateTime } from "@/lib/format";
+import { fromInputDateTime, toInputDateTime } from "@/lib/format";
 import type { Bill, BillUpdate, Category } from "@/lib/types";
 
 const inputClass =
-  "w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-gray-900 outline-none focus:border-sky-600";
+  "w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-gray-900 outline-none focus:border-sky-600 disabled:opacity-70";
 
 export default function BillDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -52,19 +52,17 @@ function BillForm({
 }) {
   const update = useUpdateBill();
   const remove = useDeleteBill();
+  const readOnly = !bill.editable;
 
   const [title, setTitle] = useState(bill.title);
   const [amount, setAmount] = useState(String(bill.amount));
   const [categoryId, setCategoryId] = useState(bill.categoryId);
   const [billDate, setBillDate] = useState(toInputDateTime(bill.billDate));
-  const [note, setNote] = useState(bill.note);
-  const [viewSlip, setViewSlip] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // บิลรายจ่ายไม่ต้องเลือกหมวด "เงินเดือน" (ยกเว้นบิลนี้ใช้อยู่แล้ว)
-  const options = categories.filter(
-    (c) => bill.type === "income" || c.id !== "salary" || c.id === bill.categoryId
-  );
+  // รายรับมีหมวดเดียว (รายรับ) รายจ่ายเลือกได้ทุกหมวดยกเว้นรายรับ
+  const isIncome = bill.type === "income";
+  const options = categories.filter((c) => (isIncome ? c.id === "income" : c.id !== "income"));
 
   const amountNumber = Number(amount.replace(/,/g, ""));
   const titleOk = title.trim() !== "";
@@ -76,52 +74,32 @@ function BillForm({
   const patch: BillUpdate = {};
   if (title.trim() !== bill.title) patch.title = title.trim();
   if (amountOk && amountNumber !== bill.amount) patch.amount = amountNumber;
-  if (categoryId !== bill.categoryId) patch.categoryId = categoryId;
-  if (dateOk && fromInputDateTime(billDate) !== bill.billDate && billDate !== toInputDateTime(bill.billDate)) {
+  if (!isIncome && categoryId !== bill.categoryId) patch.categoryId = categoryId;
+  if (dateOk && billDate !== toInputDateTime(bill.billDate)) {
     patch.billDate = fromInputDateTime(billDate);
   }
-  if (note !== bill.note) patch.note = note;
 
   const dirty = Object.keys(patch).length > 0;
-  function save() {
-    update.mutate({ id: bill.id, patch });
-  }
 
   return (
     <div className="space-y-4">
-      {/* รูปสลีป */}
-      <button
-        type="button"
-        onClick={() => bill.slipUrl && setViewSlip(true)}
-        className="flex h-56 w-full items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-gray-400"
-        aria-label="ดูรูปสลีป"
-      >
-        {bill.slipUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={bill.slipUrl} alt="สลีป" className="h-full w-full object-contain" />
-        ) : (
-          <span className="flex flex-col items-center gap-2 text-sm">
-            <Receipt size={36} />
-            ไม่มีรูปสลีป
-          </span>
-        )}
-      </button>
-
       <div className="space-y-3">
-        <Field label="ชื่อบิล">
+        <Field label={isIncome ? "ชื่อรายการรายรับ" : "ชื่อบิล"}>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            disabled={readOnly}
             maxLength={100}
             className={inputClass}
           />
-          {!titleOk && <Hint>ชื่อบิลต้องไม่ว่าง</Hint>}
+          {!titleOk && <Hint>ชื่อต้องไม่ว่าง</Hint>}
         </Field>
 
         <Field label="ยอดรวม (บาท)">
           <input
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
+            disabled={readOnly}
             inputMode="decimal"
             className={inputClass}
           />
@@ -132,6 +110,7 @@ function BillForm({
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
+            disabled={readOnly || isIncome}
             className={inputClass}
           >
             {options.map((c) => (
@@ -147,85 +126,57 @@ function BillForm({
             type="datetime-local"
             value={billDate}
             onChange={(e) => setBillDate(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-
-        <Field label="โน้ต">
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={3}
-            maxLength={500}
+            disabled={readOnly}
             className={inputClass}
           />
         </Field>
       </div>
 
-      {update.isError && <p className="text-sm text-red-500">{update.error.message}</p>}
-      {update.isSuccess && !dirty && (
-        <p className="text-sm text-emerald-600">บันทึกแล้ว ✓</p>
-      )}
-
-      <button
-        onClick={save}
-        disabled={!valid || (!dirty) || update.isPending}
-        className="w-full rounded-xl bg-sky-700 py-3 font-bold text-white disabled:opacity-40"
-      >
-        {update.isPending ? "กำลังบันทึก..." : "บันทึก"}
-      </button>
-
-      {/* ข้อมูลที่แก้ไม่ได้ */}
-      <p className="text-xs text-gray-500">
-        เลขอ้างอิง {bill.refNo || "-"} · เพิ่มเมื่อ {formatBillDate(bill.createdAt)}
-      </p>
-
-      {/* ลบบิล: กดสองครั้งกันพลาด */}
-      {confirmDelete ? (
-        <div className="space-y-2 rounded-xl border border-red-300 p-3">
-          <p className="text-sm">ลบบิลนี้ถาวรใช่ไหม?</p>
-          {remove.isError && <p className="text-sm text-red-500">{remove.error.message}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => setConfirmDelete(false)}
-              className="rounded-xl border py-2 text-sm"
-            >
-              ยกเลิก
-            </button>
-            <button
-              onClick={() => remove.mutate(bill.id, { onSuccess: onDeleted })}
-              disabled={remove.isPending}
-              className="rounded-xl bg-red-600 py-2 text-sm font-bold text-white disabled:opacity-40"
-            >
-              {remove.isPending ? "กำลังลบ..." : "ลบเลย"}
-            </button>
-          </div>
-        </div>
+      {readOnly ? (
+        <p className="text-sm text-gray-500">รายการนี้ยังแก้ไขหรือลบไม่ได้</p>
       ) : (
-        <button
-          onClick={() => setConfirmDelete(true)}
-          className="w-full py-2 text-sm text-red-500"
-        >
-          ลบบิล
-        </button>
-      )}
+        <>
+          {update.isError && <p className="text-sm text-red-500">{update.error.message}</p>}
+          {update.isSuccess && !dirty && <p className="text-sm text-emerald-600">บันทึกแล้ว ✓</p>}
 
-      {/* ดูรูปเต็มจอ (ใช้นิ้วถ่างซูมได้) */}
-      {viewSlip && (
-        <div
-          className="fixed inset-0 z-20 flex items-center justify-center bg-black/90"
-          style={{ touchAction: "pinch-zoom" }}
-        >
           <button
-            onClick={() => setViewSlip(false)}
-            aria-label="ปิด"
-            className="absolute right-4 top-4 rounded-full bg-white/20 p-2 text-white"
+            onClick={() => update.mutate({ id: bill.id, patch })}
+            disabled={!valid || !dirty || update.isPending}
+            className="w-full rounded-xl bg-sky-700 py-3 font-bold text-white disabled:opacity-40"
           >
-            <X size={22} />
+            {update.isPending ? "กำลังบันทึก..." : "บันทึก"}
           </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={bill.slipUrl} alt="สลีป" className="max-h-full max-w-full object-contain" />
-        </div>
+
+          {/* ลบ: กดสองครั้งกันพลาด */}
+          {confirmDelete ? (
+            <div className="space-y-2 rounded-xl border border-red-300 p-3">
+              <p className="text-sm">ลบรายการนี้ถาวรใช่ไหม?</p>
+              {remove.isError && <p className="text-sm text-red-500">{remove.error.message}</p>}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded-xl border py-2 text-sm"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  onClick={() => remove.mutate(bill.id, { onSuccess: onDeleted })}
+                  disabled={remove.isPending}
+                  className="rounded-xl bg-red-600 py-2 text-sm font-bold text-white disabled:opacity-40"
+                >
+                  {remove.isPending ? "กำลังลบ..." : "ลบเลย"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className="w-full py-2 text-sm text-red-500"
+            >
+              ลบรายการ
+            </button>
+          )}
+        </>
       )}
     </div>
   );
