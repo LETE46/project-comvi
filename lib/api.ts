@@ -2,8 +2,6 @@ import * as mock from "@/lib/mockApi";
 import { getIdToken, handleUnauthorized, waitForAuth } from "@/lib/auth";
 import type { Bill, BillQuery, BillUpdate, Category, Settings } from "@/lib/types";
 
-// ตั้ง NEXT_PUBLIC_API_URL แล้วจะเรียก backend จริง ไม่ตั้งจะใช้ข้อมูลปลอมใน mockApi.ts
-// เช่น NEXT_PUBLIC_API_URL=https://api.example.com (ไม่ต้องมี / ท้าย)
 const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -16,7 +14,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   } else if (process.env.NODE_ENV !== "production") {
-    // localhost ไม่มี idToken จริง: ใช้ header ทดสอบ (ต้องให้ backend รองรับเฉพาะเซิร์ฟเวอร์ทดสอบ)
+    // localhost ไม่มี idToken จริง: ใช้ header ทดสอบ 
     headers["X-Dev-User"] = "dev-user";
   }
 
@@ -33,7 +31,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    // error ของ backend อาจเป็น { message } หรือ { detail } (FastAPI)
+    // error ของ backend 
     const body = await res.json().catch(() => null);
     const text = body?.message ?? (typeof body?.detail === "string" ? body.detail : null);
     throw new Error(text ?? `เกิดข้อผิดพลาด (${res.status})`);
@@ -50,7 +48,7 @@ function toBill(raw: any): Bill {
     id: String(raw.id),
     type: raw.type ?? "expense",
     title: raw.title ?? "",
-    amount: Number(raw.amount), // backend บางตัวส่ง Decimal เป็น string
+    amount: Number(raw.amount), 
     categoryId: raw.categoryId ?? "other",
     billDate: raw.billDate,
     createdAt: raw.createdAt ?? raw.billDate,
