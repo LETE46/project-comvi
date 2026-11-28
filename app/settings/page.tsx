@@ -45,10 +45,6 @@ export default function SettingsPage() {
         </p>
       </section>
 
-      {profile && (
-  <p className="break-all text-xs text-gray-500">userId: {profile.userId}</p>
-)}
-
       {/* งบรายเดือน */}
       <section className="space-y-3 rounded-xl border p-4">
         <div>
