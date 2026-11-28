@@ -2,8 +2,7 @@ import type { BillQuery } from "@/lib/types";
 
 export type Period = "day" | "month" | "year" | "all";
 
-const TZ = "+07:00"; // เขตเวลาไทย (ไทยไม่มีเวลาออมแสง ค่านี้คงที่)
-
+const TZ = "+07:00"; // เขตเวลาไทย
 const monthsFull = [
   "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
   "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
@@ -20,7 +19,7 @@ export function todayBangkok(): string {
   );
 }
 
-// "2026-11-25" -> { y: 2026, m: 11, d: 25 }
+// "2026-11-25"
 function parse(ymd: string) {
   const [y, m, d] = ymd.split("-").map(Number);
   return { y, m, d };
@@ -31,12 +30,12 @@ function utc(y: number, m: number, d: number): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-// Date -> "2026-11-25"
+// Date  "2026-11-25"
 function toYMD(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-// "2026-11-25" -> "2026-11-25T00:00:00+07:00"
+// "2026-11-25" "2026-11-25T00:00:00+07:00"
 function startOfDay(ymd: string): string {
   return `${ymd}T00:00:00${TZ}`;
 }

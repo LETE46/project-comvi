@@ -2,7 +2,6 @@ import { getUserId, waitForAuth } from "@/lib/auth";
 import type { Bill, BillQuery, BillUpdate, Category } from "@/lib/types";
 
 // ที่อยู่ backend ตั้งใน .env.local (และบน Vercel) ใส่เฉพาะโดเมน
-// เช่น NEXT_PUBLIC_API_URL=https://api-ie.chronotechx.com (ไม่ต้องมี / ท้าย)
 const BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
 
 // หมวดหมู่ของฝั่งเว็บ (backend ไม่มี endpoint หมวดหมู่ ใช้ชุดนี้แทน)
@@ -16,7 +15,7 @@ const CATEGORIES: Category[] = [
   { id: "income", name: "รายรับ", color: "#10b981" },
 ];
 
-// ชื่อหมวดของ backend (ภาษาไทย ตัดช่องว่างออกก่อนเทียบ) <-> id ของเรา
+// ชื่อหมวดของ backend (ภาษาไทย ตัดช่องว่างออกก่อนเทียบ) id 
 const ID_BY_NAME: Record<string, string> = {
   ค่าอาหาร: "food",
   ค่าเดินทาง: "transport",
@@ -92,7 +91,7 @@ function toBills(rows: RawTransaction[]): Bill[] {
   return bills.sort((a, b) => Date.parse(b.billDate) - Date.parse(a.billDate));
 }
 
-// ยิง request ไป backend: {user} ใน route จะถูกแทนด้วย userId ของคนที่เปิดเว็บอยู่
+// ยิง request ไป backend: {user} ใน route จะถูกแทนด้วย userId
 async function send(method: "POST" | "PATCH" | "DELETE", route: string, body?: unknown) {
   if (!BASE) throw new Error("ยังไม่ได้ตั้ง NEXT_PUBLIC_API_URL ใน .env.local");
   await waitForAuth();

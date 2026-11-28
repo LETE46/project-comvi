@@ -1,4 +1,4 @@
-// เก็บ userId / idToken ไว้ให้ lib/api.ts ใช้ (api ไม่ใช่ React จึงอ่าน context ตรง ๆ ไม่ได้)
+// เก็บ userId / idToken ไว้ให้ lib/api.ts ใช้ 
 // LiffProvider เป็นคนเรียก setAuth เมื่อ LIFF พร้อมแล้ว
 
 let idToken: string | null = null;

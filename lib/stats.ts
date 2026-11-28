@@ -42,7 +42,7 @@ export function summarizeBills(bills: Bill[]): Summary {
   };
 }
 
-// ---------- กราฟแท่ง ----------
+// กราฟแท่ง 
 
 export type BarPoint = { label: string; value: number };
 

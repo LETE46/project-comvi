@@ -39,7 +39,7 @@ export default function LiffProvider({
 
   useEffect(() => {
     const init = async () => {
-      // โหมดพัฒนา: เปิดบน localhost ให้ใช้โปรไฟล์ปลอม ไม่ต้อง login LINE
+      // โหมดพัฒนา: เปิดบน localhost
       if (window.location.hostname === "localhost") {
         // ใส่ userId จริงของตัวเองใน .env.local (NEXT_PUBLIC_DEV_USER_ID) เพื่อทดสอบกับ API จริงบน localhost
         const devUserId = process.env.NEXT_PUBLIC_DEV_USER_ID ?? "dev-user";
@@ -48,7 +48,7 @@ export default function LiffProvider({
           liff: null,
           profile: {
             userId: devUserId,
-            displayName: "ผู้ทดสอบ (localhost)",
+            displayName: "ทดสอบ (localhost)",
           },
           idToken: null,
           error: null,
@@ -60,7 +60,7 @@ export default function LiffProvider({
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
         if (!liffId) {
-          throw new Error("ไม่พบ NEXT_PUBLIC_LIFF_ID ในไฟล์ .env.local");
+          throw new Error("ไม่เจอ NEXT_PUBLIC_LIFF_ID ในไฟล์ .env.local");
         }
 
         const liff = (await import("@line/liff")).default;

@@ -9,7 +9,7 @@ export function useToday(): string | null {
   const [today, setToday] = useState<string | null>(null);
 
   useEffect(() => {
-    // ตั้งค่าในการเรียกแบบรอ ไม่ใช่แบบทันที ตามที่กฎ ESLint ต้องการ
+    // ตั้งค่าในการเรียกแบบรอ ไม่ใช่แบบทันที
     const id = requestAnimationFrame(() => setToday(todayBangkok()));
     return () => cancelAnimationFrame(id);
   }, []);

@@ -25,7 +25,7 @@ export default function BillDetail({ params }: { params: Promise<{ id: string }>
   return (
     <div className="space-y-4">
       <button onClick={goBack} className="flex items-center gap-1 text-sm text-sky-600">
-        <ChevronLeft size={18} /> บิล
+        <ChevronLeft size={20} /> บิล
       </button>
 
       {bill.isLoading || categories.isLoading ? (

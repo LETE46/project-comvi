@@ -29,7 +29,6 @@ export default function StatsPage() {
   const anchor = anchorOverride ?? today;
   const query = anchor ? getRange(period, anchor) : null;
 
-  // ยังไม่รู้วันนี้ (query เป็น null) ก็ยังไม่ขอข้อมูล
   const bills = useBills(query ?? {}, query !== null);
   const categories = useCategories();
 
@@ -37,7 +36,7 @@ export default function StatsPage() {
   if (error) return <p className="p-4 text-red-500">Error: {error}</p>;
   if (!anchor) return <p className="p-4">กำลังโหลด...</p>;
 
-  // เฉพาะมุมมองรายเดือนที่แสดงรายรับ (เหลือเก็บ = รับ - จ่าย)
+  // เฉพาะรายเดือนที่แสดงรายรับ (เหลือเก็บ = รับ - จ่าย)
   // มุมมองวัน/ปี/ทั้งหมด แสดงแค่รายจ่าย (ใช้เงินไปเท่าไหร่)
   const showIncome = period === "month";
   const visible = bills.data
@@ -58,7 +57,7 @@ export default function StatsPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">สถิติ</h1>
 
-      {/* แท็บเลือกช่วงเวลา */}
+      {/* แท็บเลือกเวลา */}
       <div className="grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1">
         {tabs.map((t) => (
           <button
@@ -75,7 +74,7 @@ export default function StatsPage() {
         ))}
       </div>
 
-      {/* ลูกศรเลื่อนช่วง (โหมดทั้งหมดไม่ต้องมี) */}
+      {/* ลูกศรเลื่อนช่วง */}
       {period !== "all" ? (
         <div className="flex items-center justify-between">
           <button
@@ -85,7 +84,9 @@ export default function StatsPage() {
           >
             <ChevronLeft size={20} />
           </button>
-          <p className="font-bold">{periodLabel(period, anchor)}</p>
+
+          
+          
           <button
             onClick={() => move(1)}
             aria-label="ช่วงถัดไป"
@@ -98,7 +99,7 @@ export default function StatsPage() {
         <p className="text-center font-bold">ทั้งหมด</p>
       )}
 
-      {/* ตัวเลขรวมแบบง่าย (ก้าว 6.3 จะทำเป็นการ์ดสวย) */}
+      {/* ตัวเลขรวม */}
       {bills.isError ? (
         <div className="space-y-3 py-8 text-center">
           <p className="text-red-500">{bills.error.message}</p>
@@ -157,7 +158,7 @@ export default function StatsPage() {
             </div>
           )}
 
-          {/* โดนัทตามหมวด */}
+          {/* โดนัท */}
           <section className="space-y-2 rounded-xl border p-4">
             <h2 className="font-bold">รายจ่ายตามหมวด</h2>
             <CategoryDonut
