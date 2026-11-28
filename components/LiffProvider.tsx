@@ -39,22 +39,23 @@ export default function LiffProvider({
 
   useEffect(() => {
     const init = async () => {
-
-        // โหมดพัฒนา: เปิดบน localhost ให้ใช้โปรไฟล์ปลอม ไม่ต้อง login LINE
-        if (window.location.hostname === "localhost") {
-          setAuth(null);
-          setState({
-            liff: null,
-            profile: {
-              userId: "dev-user",
-              displayName: "ผู้ทดสอบ (localhost)",
-            },
-            idToken: null,
-            error: null,
-            loading: false,
-          });
-          return;
-        }
+      // โหมดพัฒนา: เปิดบน localhost ให้ใช้โปรไฟล์ปลอม ไม่ต้อง login LINE
+      if (window.location.hostname === "localhost") {
+        // ใส่ userId จริงของตัวเองใน .env.local (NEXT_PUBLIC_DEV_USER_ID) เพื่อทดสอบกับ API จริงบน localhost
+        const devUserId = process.env.NEXT_PUBLIC_DEV_USER_ID ?? "dev-user";
+        setAuth(null, undefined, devUserId);
+        setState({
+          liff: null,
+          profile: {
+            userId: devUserId,
+            displayName: "ผู้ทดสอบ (localhost)",
+          },
+          idToken: null,
+          error: null,
+          loading: false,
+        });
+        return;
+      }
 
       try {
         const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
@@ -70,15 +71,18 @@ export default function LiffProvider({
           return;
         }
 
-
         const profile = await liff.getProfile();
         const idToken = liff.getIDToken();
 
-        // token หมดอายุ (backend ตอบ 401) -> ล็อกเอาต์แล้ว login ใหม่
-        setAuth(idToken, () => {
-          liff.logout();
-          liff.login({ redirectUri: window.location.href });
-        });
+        // ส่ง userId ให้ชั้น API ใช้ (token หมดอายุ -> ล็อกเอาต์แล้ว login ใหม่)
+        setAuth(
+          idToken,
+          () => {
+            liff.logout();
+            liff.login({ redirectUri: window.location.href });
+          },
+          profile.userId
+        );
         setState({ liff, profile, idToken, error: null, loading: false });
       } catch (e: unknown) {
         setAuth(null); // ไม่ให้ request ที่รออยู่ค้างตลอดไป

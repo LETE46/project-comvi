@@ -21,6 +21,18 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "profile.line-scdn.net" },
     ],
   },
+
+    async rewrites() {
+    return [
+      {
+        source: "/api-proxy/:path*",
+        destination: `${process.env.API_PROXY_TARGET ?? "https://api-ie.chronotechx.com"}/:path*`,
+      },
+    ];
+  },
+  
 };
+
+
 
 export default nextConfig;
