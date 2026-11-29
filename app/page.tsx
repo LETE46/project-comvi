@@ -85,7 +85,19 @@ export default function StatsPage() {
             <ChevronLeft size={20} />
           </button>
 
+        <div className="relative inline-block">
           
+          <p className="font-bold">{periodLabel(period, anchor)}</p>
+
+          <input
+            type = "date"
+            value = {anchor}
+            onChange={(e)=> setAnchorOverride(e.target.value)}
+            onClick={(e) => e.currentTarget.showPicker()}
+            className = "absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+
+        </div>
           
           <button
             onClick={() => move(1)}
